@@ -1,4 +1,3 @@
-#include <limits.h>
 #include <stdio.h>
 #include <ctype.h>
 
@@ -8,7 +7,7 @@ int start = 0;
 int isArray = 0;
 
 int doubleQuote = 0;
-int colon = 1;
+int colon = 0;
 
 long get_file_size(FILE *fp) {
     fseek(fp, 0, SEEK_END);
@@ -21,6 +20,14 @@ int isValidKeyChar(char key) {
     if (isalnum(key) || key == '_')
         return 1;
     return 0;
+}
+
+int isKey() {
+    return (colon == 0 && doubleQuote == 1);
+}
+
+int isValue() {
+    return (colon == 1 && doubleQuote == 1);
 }
 
 void handleLCB(char *data, long i) {
@@ -55,13 +62,26 @@ void handleDoubleQuote(char *data, long i) {
     }
 }
 
+int isColon(char *data, long i) {
+    return data[i] == ':' ? 1:0;
+}
+
+void handleColon(char *data, long i) {
+    if (colon == 0) {
+        colon = 1;
+        printf(": ");
+    }
+}
+
+int isComma(char *data, long i) {
+    return data[i] == ',' ? 1:0;
+}
 
 int main() {
     FILE *fp;
     fp = fopen("cat.json", "r");
     long size = get_file_size(fp);
     char data[size];
-    // char json[INT_MAX];
     printf("%ld\n", sizeof(data));
 
     while (fread(data, 1, size, fp) != 0) {
@@ -79,27 +99,27 @@ int main() {
                         } else if (doubleQuote == 0 && isdigit(data[i])) {
                             printf("%c", data[i]);
                         }
+                    } else if (isValue()) {
+                        printf("%c", data[i]);
                     }
 
                     if (doubleQuote == 0) {
-                        if (data[i] == ':') {
-                            if (colon == 0) {
-                                colon = 1;
-                                printf(": ");
-                            }
+                        if (isColon(data, i)) {
+                            handleColon(data, i);
                         }
 
-                        if (data[i] == ',') {
+                        if (isComma(data, i)) {
                             printf(",\n");
+
+                            if (colon == 1) {
+                                colon = 0;
+                            }
+                            
                             for (int i = 0; i < INDENT; i++) {
                                 printf(" ");
                             }
                         }
 
-                    } else if (doubleQuote == 1) {
-                        if (colon == 1) {
-                            colon = 0;
-                        }
                     }
 
                     if(data[i] == '}') {

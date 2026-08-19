@@ -5,9 +5,12 @@ int INDENT = 4;
 
 int start = 0;
 int isArray = 0;
+int isObject = 0;
 
 int doubleQuote = 0;
 int colon = 0;
+
+int backSlash = 0;
 
 long get_file_size(FILE *fp) {
     fseek(fp, 0, SEEK_END);
@@ -17,17 +20,23 @@ long get_file_size(FILE *fp) {
 }
 
 int isValidKeyChar(char key) {
-    if (isalnum(key) || key == '_')
-        return 1;
-    return 0;
+    return isalnum(key) || key == '_' || key == '-';
 }
 
 int isKey() {
-    return (colon == 0 && doubleQuote == 1);
+    return colon == 0 && doubleQuote == 1;
 }
 
 int isValue() {
-    return (colon == 1 && doubleQuote == 1);
+    return colon == 1 && doubleQuote == 1;
+}
+
+int isBackSlash(char key) {
+    return key == '\\';
+}
+
+int isEscapeLiteral(char key) {
+    return 0; // TODO
 }
 
 void handleLCB(char *data, long i) {
@@ -45,14 +54,22 @@ void handleLCB(char *data, long i) {
                 isArray = 1;
             }
         }
+    } else if (start == 1) {
+        if (data[i] == '{') {
+            isObject = 1;
+            printf("{\n");
+            for (int i = 0; i < INDENT*2; i++) {
+                printf(" ");
+            }
+        }
     }
 }
 
-int isDoubleQuote(char *data, long i) {
-    return data[i] == '\"' ? 1:0;
+int isDoubleQuote(char key) {
+    return key == '\"';
 }
 
-void handleDoubleQuote(char *data, long i) {
+void handleDoubleQuote() {
     if (doubleQuote == 0) {
         doubleQuote = 1;
         printf("\"");
@@ -62,19 +79,22 @@ void handleDoubleQuote(char *data, long i) {
     }
 }
 
-int isColon(char *data, long i) {
-    return data[i] == ':' ? 1:0;
+int isColon(char key) {
+    return key == ':';
 }
 
-void handleColon(char *data, long i) {
-    if (colon == 0) {
+void handleColon() {
+    if (colon == 0 && isObject == 0) {
         colon = 1;
+        printf(": ");
+    } else if (isObject == 1) {
+        colon = 0;
         printf(": ");
     }
 }
 
-int isComma(char *data, long i) {
-    return data[i] == ',' ? 1:0;
+int isComma(char key) {
+    return key == ',';
 }
 
 int main() {
@@ -90,8 +110,8 @@ int main() {
             handleLCB(data, i);
             
             if (start == 1) {
-                if (isDoubleQuote(data, i)) {
-                    handleDoubleQuote(data, i);
+                if (isDoubleQuote(data[i])) {
+                    handleDoubleQuote();
                 } else {
                     if (isValidKeyChar(data[i])) {
                         if (doubleQuote == 1) {
@@ -104,11 +124,11 @@ int main() {
                     }
 
                     if (doubleQuote == 0) {
-                        if (isColon(data, i)) {
-                            handleColon(data, i);
+                        if (isColon(data[i])) {
+                            handleColon();
                         }
 
-                        if (isComma(data, i)) {
+                        if (isComma(data[i])) {
                             printf(",\n");
 
                             if (colon == 1) {
@@ -118,12 +138,27 @@ int main() {
                             for (int i = 0; i < INDENT; i++) {
                                 printf(" ");
                             }
+
+                            if (isObject == 1) {
+                                for (int i = 0; i < INDENT; i++) {
+                                    printf(" ");
+                                }
+                            }
                         }
 
                     }
 
                     if(data[i] == '}') {
-                        printf("\n}\n");
+                        if (isObject == 1) {
+                            isObject = 0;
+                            printf("\n");
+                            for (int i = 0; i < INDENT; i++) {
+                                printf(" ");
+                            }
+                            printf("}");
+                        } else {
+                            printf("\n}\n");
+                        }
                     }
                 }
             }
